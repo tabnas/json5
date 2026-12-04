@@ -4,6 +4,7 @@
 [![npm](https://tabnas.github.io/status/badges/json5-npm.svg)](https://www.npmjs.com/package/@tabnas/json5)
 [![CI](https://github.com/tabnas/json5/actions/workflows/ci.yml/badge.svg)](https://github.com/tabnas/json5/actions/workflows/ci.yml)
 [![go](https://tabnas.github.io/status/badges/json5-go.svg)](https://pkg.go.dev/github.com/tabnas/json5/go)
+[![crates.io](https://tabnas.github.io/status/badges/json5-crate.svg)](https://crates.io/crates/tabnas-json5)
 [![tabnas standard](https://tabnas.github.io/status/badges/json5-standard.svg)](https://tabnas.github.io/status/)
 <!-- /tabnas-badges -->
 
