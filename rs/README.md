@@ -98,13 +98,10 @@ to its dependents, so `tabnas-json5` alone does not put `tabnas` or
 `tabnas_jsonic::make` would not resolve. Only `Json5Error` is
 re-exported.
 
-In this repository the engine and jsonic are taken by path from sibling
-checkouts instead, and jsonic takes `json` the same way, so clone
-`https://github.com/tabnas/parser`, `https://github.com/tabnas/json` and
-`https://github.com/tabnas/jsonic` next to it. The test suite additionally
-needs `https://github.com/tabnas/support` beside the repository, for the
-shared fixture runner. The release workflow swaps those paths for
-crates.io versions when it publishes this crate.
+This repository's own `Cargo.toml` names the engine and jsonic the same
+way, as `tabnas-parser` and `tabnas-jsonic` on crates.io, and the test
+suite takes `tabnas-support` from there too, for the shared fixture
+runner.
 
 ## Differences from the canonical TypeScript
 
@@ -174,15 +171,16 @@ fixture executes that agreement in each of them.
 
 ## Build and test
 
-The engine, the base grammars and the fixture runner are path
-dependencies on sibling checkouts, so there is nothing to fetch:
+Every dependency comes from crates.io, at the version `Cargo.lock`
+records, and cargo fetches each on the first build:
 
 ```bash
 cargo test --all-targets && cargo test --doc
 ```
 
 Or, from the repository root, `make test-rs`. For what CI would say,
-including formatting and the lockfile check, run `ci/rust/run.sh`.
+including formatting and `--locked` on every command, run
+`ci/rust/run.sh`.
 
 The suite runs every shared `../test/spec/*.tsv` fixture, the same files
 the TypeScript and Go suites run, through the shared runner with a fresh

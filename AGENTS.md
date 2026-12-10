@@ -55,6 +55,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## What this project is
 
 `@tabnas/json5` is a **JSON5 grammar plugin** for the
@@ -85,8 +109,8 @@ TypeScript (canonical), a Go port and a Rust port.
 | Path | What it is |
 |---|---|
 | [`ts/`](ts/) | **Canonical** TypeScript implementation — the `@tabnas/json5` package. Plugin in [`ts/src/json5.ts`](ts/src/json5.ts) (exports `Json5`, `make`, `VERSION`). Imports the engine as `@tabnas/parser` and the base grammar as `@tabnas/jsonic`. |
-| [`go/`](go/) | Go port — `github.com/tabnas/json5/go`. Plugin in [`go/json5.go`](go/json5.go) (exports `Json5`, `Defaults`, `Make`, `Parse`, `ParseReader`, `CheckReader`, `VERSION`). Requires `github.com/tabnas/jsonic/go`, `github.com/tabnas/parser/go` and `github.com/tabnas/support/go`; it carries NO `replace`, so the sibling checkouts are wired by a `go.work` kept outside every repo. |
-| [`rs/`](rs/) | Rust port — the `tabnas-json5` crate (library `tabnas_json5`, `pub const VERSION` in `rs/src/lib.rs`). Plugin `json5` / `plugin()`, `Json5Options`, `make` / `make_with`, `parse_with` / `parse` (the counterpart of Go's `Parse`), and `parse_reader_with` / `check_reader` (of Go's `ParseReader` / `CheckReader`). Depends on the `tabnas` and `tabnas-jsonic` crates by **path** (sibling checkouts of `parser`, `jsonic` and, through jsonic, `json`), and on `tabnas-support` for the fixtures. Library only. See [`rs/AGENTS.md`](rs/AGENTS.md). |
+| [`go/`](go/) | Go port — `github.com/tabnas/json5/go`. Plugin in [`go/json5.go`](go/json5.go) (exports `Json5`, `Defaults`, `Make`, `Parse`, `ParseReader`, `CheckReader`, `VERSION`). Requires `github.com/tabnas/jsonic/go`, `github.com/tabnas/parser/go` and `github.com/tabnas/support/go`; it carries NO `replace`, so each resolves from the Go module proxy at the version `go/go.mod` names. |
+| [`rs/`](rs/) | Rust port — the `tabnas-json5` crate (library `tabnas_json5`, `pub const VERSION` in `rs/src/lib.rs`). Plugin `json5` / `plugin()`, `Json5Options`, `make` / `make_with`, `parse_with` / `parse` (the counterpart of Go's `Parse`), and `parse_reader_with` / `check_reader` (of Go's `ParseReader` / `CheckReader`). Depends on the `tabnas` (package `tabnas-parser`) and `tabnas-jsonic` crates (and, through jsonic, `tabnas-json`), and on `tabnas-support` for the fixtures, each a crates.io release. Library only. See [`rs/AGENTS.md`](rs/AGENTS.md). |
 | [`tabnas.plugin.json`](tabnas.plugin.json) | The plugin manifest, with the format's **translation part**: its `translate` object says JSON5 reads as a tree and writes from one, whatever its root (`root`), through its own render, [`alchemy/render.alc`](alchemy/render.alc), and its `loss` lines, which a host prints verbatim, say what that render does not keep (comments, trailing commas, JSON5's own spellings) and how it writes a number that is not finite. Its `translate.transduce` names the format's **transducer part**, [`alchemy/transduce.alc`](alchemy/transduce.alc): the document's JSON events from the json5 grammar's rule passes, the library's `transduce-tree` over the grammar's rules (json's, once the lexer and the rules have taken JSON5's own spellings), through which a host that reads parser events (dmog's `translate` and `run --grammar`) reads a document; every event is the one the walk of the grammar's value gives, a number's lexeme and a repeated member aside: the part streams a repeated member twice, as the document spells it, where the grammar's value merges the two, so a host holds the stream to a policy (dmog's `translate` refuses one and reads the document whole). `npm run embed` in `ts/` copies the manifest, the render and the transducer into every runtime (`ts/src/translate.ts`, `go/translate/`, `rs/translate/`, which the Rust crate also serves as `manifest_text()` and `render_text()`), and each runtime's translation test holds the copies to the files: change the file at the root, then run the embed. |
 | [`alchemy/render.alc`](alchemy/render.alc) | **JSON5's render**, an [alchemy](https://github.com/tabnas/alchemy) library whose entry point `json5-render` writes a tree's events as one compact JSON5 document: JSON's syntax, which JSON5 reads, with a number that is not finite written `Infinity`, `-Infinity` or `NaN`, as JSON5 spells it and JSON cannot. Events no tree has fail with `PROTOCOL_ORDER_ERROR`. The round trip that runs the render needs alchemy, which this repository does not depend on; it runs in aless's suite. |
 | [`json5-grammar.jsonic`](json5-grammar.jsonic) | The grammar, **source of truth for all three runtimes**. Embedded verbatim into each source file. |
@@ -103,40 +127,53 @@ library plugin only.
 
 ## The tabnas engine dependency
 
-TypeScript and Go resolve published `@tabnas` packages, from the npm
-registry and the Go module proxy, so a sibling checkout is optional local
-wiring there. Only Rust needs one:
+Every port takes its tabnas dependencies at their **published**
+versions, from the npm registry, the Go module proxy and crates.io, at
+the versions the manifests and lockfiles name, as the third core
+principle requires:
 
 - TypeScript: `@tabnas/parser` and `@tabnas/jsonic` are declared as
   `peerDependencies` (`">=0"`) in `ts/package.json` and as `"*"`
-  devDependencies beside them, so a local build resolves whatever the
-  install wired up rather than a path this manifest names (npm ≥7 /
+  devDependencies beside them, so a local `npm install` resolves them
+  from the registry rather than from a path this manifest names (npm ≥7 /
   Node ≥24 auto-installs peers; `engines.node` is `">=24"`).
   `@tabnas/debug`, `@tabnas/railroad` and `@tabnas/support` are dev-only,
   also `"*"` (railroad to regenerate `ts/doc/grammar.{svg,txt}`, support
   for the shared fixture runner; debug is present but **not** wired into a
   `debug.model()` test in this repo — see below). Read the manifest before
-  believing any statement about how a sibling resolves here: a `file:`
+  believing any statement about how a dependency resolves here: a `file:`
   entry is local wiring and must not be committed.
 - Go: `go/go.mod` requires `github.com/tabnas/jsonic/go`,
   `github.com/tabnas/parser/go` and `github.com/tabnas/support/go`, with
-  `github.com/tabnas/json/go` indirect. It carries **no `replace`**, and
-  it must not: the sibling checkouts are wired by a `go.work` kept one
-  level up, outside every repo, so nothing tracks it (`admin/scripts/link.sh`
-  writes one, and CI does the same). `json5.go` imports the engine as
+  `github.com/tabnas/json/go` indirect, at published versions. It
+  carries **no `replace`**, and it must not, so each resolves from the
+  module proxy; `go/go.sum` is committed. `json5.go` imports the engine as
   `tabnas` for the engine's types (`tabnas.Tabnas`, `tabnas.AltSpec`,
   `tabnas.Tin`, …), and `jsonic` only for jsonic's own `jsonic.Make`.
-- Rust: `rs/Cargo.toml` takes `tabnas = { package = "tabnas-parser", path = "../../parser/rs" }` and
-  `tabnas-jsonic = { path = "../../jsonic/rs" }` (jsonic takes
-  `tabnas-json = { path = "../../json/rs" }` in turn), plus
-  `tabnas-support = { path = "../../support/rs" }` as a dev-dependency.
-  None is published, so the sibling checkout is the only resolution;
-  `rs/Cargo.lock` is committed and `ci/rust/run.sh` checks it without
-  `--locked`, exempting only the sibling crates' versions.
+- Rust: `rs/Cargo.toml` takes `tabnas = { package = "tabnas-parser", version = "X.Y.Z" }`
+  and `tabnas-jsonic = "X.Y.Z"` (jsonic takes `tabnas-json` in turn),
+  plus `tabnas-support = { version = "X.Y.Z", features = ["serde_json"] }`
+  as a dev-dependency (the shared fixture loader and runner), each a
+  crates.io requirement at its latest release. `rs/Cargo.lock` is
+  committed and records each one's registry source and checksum, and
+  `ci/rust/run.sh` runs every cargo command `--locked`, so the gate tests
+  the resolution the lock records: moving a dependency to a newer release
+  is a commit of `rs/Cargo.toml` and `rs/Cargo.lock` together.
+  `crates-release.yml` publishes the manifest as committed. Until
+  10 December 2026 the manifest took all three by path from sibling
+  checkouts, which the maintainer ruled wrong that day.
 
-Only the Rust side needs sibling checkouts: clone `parser`, `jsonic`,
-`json` and `support` next to this repo. CI clones the siblings it builds
-against and links them over the registry copies (see below).
+So no suite needs anything beside this repo: `npm install` in `ts/`,
+`go test ./...` in `go/` and `cargo test` in `rs/` fetch published
+releases. Testing against an *unreleased* engine or jsonic means wiring
+sibling checkouts in by hand (admin's `make link` does it for TypeScript
+and Go without editing a tracked file), which must never be committed
+(see "Never commit the local wiring" below), and a run against such
+wiring says nothing of a release. CI uses no sibling either: the
+org-shared `polyglot-ci.yml` that `.github/workflows/ci.yml` calls
+installs from npm and resolves from the Go module proxy, and
+`.github/workflows/rust.yml` builds from crates.io, each as a consumer
+gets them (see [CI](#ci)).
 
 ## Authority and alignment rules
 
@@ -483,11 +520,12 @@ Two more JSON5 tightenings live in the grammar file:
   `MapToOptions` does not pass `check` through. That was true and is not
   any more: the Go engine's bridge has `check` cases now
   (`parser/go/utility.go`), and deleting the block from `go/json5.go`
-  leaves the whole Go suite green. Measured 2026-09-22 against the sibling
-  checkout, which is the caveat that keeps the block: `go/go.mod` declares
-  an older engine, so the block is what makes the plugin work against the
-  version the module names as well as the one CI links. Removing it is a
-  separate change, to be made when the declared engine carries the bridge.
+  leaves the whole Go suite green. Measured 2026-09-22 against a sibling
+  checkout, which is the caveat that keeps the block: on that date
+  `go/go.mod` declared an older engine, and the block is what made the
+  plugin work against the version the module named. Removing it is a
+  separate change, to be made once the engine `go/go.mod` declares is
+  measured to carry the bridge.
 - `options: rule: { exclude: 'imp' finish: false }` — jsonic auto-closes
   any rule still open at end of source, which would read `{a:1` as
   `{"a":1}`. JSON5 requires the closing brace, so `finish: false` turns
@@ -519,18 +557,20 @@ Go, parser/go v0.9.0          VAL = [#ST #NR #VL]      KEY = [#TX #ST #VL]
 Go, parser at main            VAL = [#ST #NR #VL #VL]  KEY = [#TX #ST #VL #VL]
 ```
 
-The second row is the engine `go/go.mod` declares today and the third is
-the one CI resolves, and both are the intended SET: `#TX` is gone from
+The second row is the engine `go/go.mod` declared on that date and the
+third the one CI then resolved from a sibling checkout, and both are the
+intended SET: `#TX` is gone from
 VAL, `#NR` from KEY, and `{10:1}`, `abc` and `{"a":bare}` are rejected
 under either.
 
 Taking out the LAST default name would not survive, because the position
 the overlay does not reach would keep the very name the list meant to
 drop. The Go engine spells a cleared position as an empty name
-(`{"#ST", "", "", ""}`), but that reading is newer than the engine
-`go/go.mod` declares, so do not reach for it here without measuring under
-both. Measure the set off a built instance; the list alone does not say
-what the parser got.
+(`{"#ST", "", "", ""}`), but that reading was newer than the engine
+`go/go.mod` declared when this was measured, so do not reach for it here
+without measuring it against the engine `go/go.mod` declares. Measure the
+set off a built instance; the list alone does not say what the parser
+got.
 
 ### Number shapes the built-in lexer misses are matched by regex value-defs
 
@@ -814,18 +854,18 @@ The steps, in order:
 
    The Rust sites used to be the ones a release forgets, because nothing
    in `.github/workflows/` ran the Rust gate. `rust.yml` was promoted on
-   2026-09-22 and runs `ci/rust/run.sh`, which fails on the lockfile entry
-   before it runs cargo at all, so a forgotten Rust bump goes red remotely
-   now. `ci.yml` still delegates to the org-shared polyglot workflow,
-   which takes no Rust input. The crate itself ships with the step-5
-   dispatch: once the Go tag is on the remote, `release.yml`'s `crates`
-   job hands it to `crates-release.yml`, which publishes `rs/` from that
-   tag to crates.io over OIDC trusted publishing. It first rewrites the
-   path dependencies on the engine and jsonic into requirements on their
-   newest crates.io versions and drops the path-only `tabnas-support`
-   dev-dependency, so `cargo publish` verify-builds against what a
-   consumer gets. It skips a version crates.io already has, and a failed
-   crates job blocks and unpublishes nothing: re-run that job to repair it.
+   2026-09-22 and runs `ci/rust/run.sh`, which runs every cargo command
+   `--locked`, so a lock that no longer matches the manifest fails it and
+   a forgotten Rust bump goes red remotely now. `ci.yml` still delegates
+   to the org-shared polyglot workflow, which takes no Rust input. The
+   crate itself ships with the step-5 dispatch: once the Go tag is on the
+   remote, `release.yml`'s `crates` job hands it to `crates-release.yml`,
+   which publishes `rs/` from that tag to crates.io over OIDC trusted
+   publishing. The committed manifest already names the engine, jsonic
+   and `tabnas-support` by their crates.io versions, so it publishes as
+   committed, and `cargo publish` verify-builds against what a consumer
+   gets. It skips a version crates.io already has, and a failed crates
+   job blocks and unpublishes nothing: re-run that job to repair it.
 2. Verify against the **published** dependencies rather than your checkout.
    The release runner installs fresh from the registry; a working tree
    usually does not, so reproduce that before believing anything:
@@ -841,10 +881,11 @@ The steps, in order:
    ```
 
    **Removing the lockfile is not enough on its own.** It does not touch
-   `node_modules`, and the sibling symlinks that make local development work
-   (`ts/node_modules/@tabnas/…` pointing at a checkout) survive it — the
-   suite then passes against unreleased code while appearing to verify the
-   published one. Reinstalling is the part that matters.
+   `node_modules`, and a sibling linked for local work
+   (`ts/node_modules/@tabnas/…` pointing at a checkout, admin's
+   `make link`) survives it — the suite then passes against unreleased
+   code while appearing to verify the published one. Reinstalling is the
+   part that matters.
 
    A clean install covers the doc examples too.
    `ts/test/doc-examples.test.*` resolves a doc example's `require` through
@@ -1208,12 +1249,12 @@ dependency floor in `tabnas/.github`: no committed npm dependency may name
 a local path.
 
 `ci.yml` is a **caller**. It delegates to the org-shared
-`tabnas/.github/.github/workflows/polyglot-ci.yml@main` and passes the one
-thing this repo decides:
-
-```yaml
-deps: "parser support debug json jsonic"
-```
+`tabnas/.github/.github/workflows/polyglot-ci.yml@main` with no `deps`,
+so the shared workflow clones and links no other repository: every
+dependency comes from npm and the Go module proxy, at the version this
+repository's manifests name, as a consumer gets it (admin ADR-34). Until
+10 December 2026 it passed `deps: "parser support debug json jsonic"`,
+the repos it cloned as siblings and built this one against.
 
 **The operating systems, the Node and Go versions, and the steps
 themselves live in that shared workflow and cannot be read from this
@@ -1229,12 +1270,11 @@ before the suites mean anything.
 **`rs/` is tested remotely, but not by `ci.yml`.** The shared polyglot
 workflow takes no Rust input. What covers the port is the standalone
 `.github/workflows/rust.yml`, promoted on 2026-09-22, which runs
-`ci/rust/run.sh` on the MSRV `rs/Cargo.toml` pins and clones `parser`,
-`json`, `jsonic` and `support` beside the checkout because the crate takes
-them as path dependencies. `.github/workflows/docs.yml`, the Vale half of
-the prose gate, was promoted in the same rollout. Running
-`ci/rust/run.sh` locally is what proves a change before it is pushed, and
-it is the same script the workflow runs.
+`ci/rust/run.sh` on the MSRV `rs/Cargo.toml` pins, with every crate from
+crates.io and no other repository cloned. `.github/workflows/docs.yml`,
+the Vale half of the prose gate, was promoted in the same rollout.
+Running `ci/rust/run.sh` locally is what proves a change before it is
+pushed, and it is the same script the workflow runs.
 
 ## Agent tooling
 

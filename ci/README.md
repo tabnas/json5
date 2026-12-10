@@ -49,11 +49,13 @@ while the files sat here:
 ## What still lives here
 
 - **`rust/run.sh`** is the Rust gate itself: formatting, build, the
-  shared fixtures, the vendored json5-tests corpus, doctests, clippy, and
-  a lockfile check that exempts only the sibling crates' versions, on the
-  MSRV pinned in `rs/Cargo.toml`. `.github/workflows/rust.yml` runs this
-  file and so can you, which is what keeps the local and hosted runs from
-  drifting apart. It clones nothing: the crate takes `tabnas/parser`,
-  `tabnas/json`, `tabnas/jsonic` and `tabnas/support` as path
-  dependencies, so it expects them checked out beside this repository and
-  says so when they are missing. `make test-rs` is the fast local loop.
+  shared fixtures, the vendored json5-tests corpus, doctests and clippy,
+  each `--locked`, on the MSRV pinned in `rs/Cargo.toml`.
+  `.github/workflows/rust.yml` runs this file and so can you, which is
+  what keeps the local and hosted runs from drifting apart. It clones
+  nothing and reads no checkout beside this repository: every crate
+  comes from crates.io at the version `rs/Cargo.lock` records. Until
+  10 December 2026 the crate took `tabnas/parser`, `tabnas/json`,
+  `tabnas/jsonic` and `tabnas/support` as path dependencies, and the
+  script expected them checked out beside it. `make test-rs` is the
+  fast local loop.

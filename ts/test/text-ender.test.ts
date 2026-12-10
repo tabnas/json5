@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Richard Rodger and other contributors, MIT License */
 
-// Audit P1/P2, pinned at the code the shared fixture cannot pin.
+// Audit P1/P2, pinned in this port's own suite as well as in the shared
+// fixture.
 //
 // A quote used to end a Go text run and did not end a TypeScript one, so
 // `{a:b"c}` was `unterminated_string` there and `unexpected` here. tabnas
@@ -8,14 +9,14 @@
 // the repair landed and the rows went red; the inputs now live in
 // `test/spec/strings.tsv` so every suite keeps executing them.
 //
-// They are there as a bare `ERROR`, because that fixture is shared and must
-// hold against the engine the Go module DECLARES as well as the sibling
-// checkouts CI links — and parser#128 is not yet in a parser release.
+// They are there with their code, `unexpected`. While parser#128 was in no
+// parser release they were a bare `ERROR`, because the engine the Go module
+// declared still had the defect.
 //
-// `go/text_ender_test.go` is the twin, and it has to read the linked engine
-// and report which behaviour it saw. This half does not: TypeScript never
-// had the defect, so `unexpected` is what every published version of the
-// engine produces, and asserting it outright is honest.
+// `go/text_ender_test.go` and `rs/tests/text_ender_test.rs` are the twins,
+// and assert the same. TypeScript never had the defect, so `unexpected` is
+// what every published version of the engine produces, and asserting it
+// outright is honest.
 
 import { test, describe } from 'node:test'
 import { equal, fail } from 'node:assert/strict'
