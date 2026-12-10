@@ -2,8 +2,8 @@
 
 package tabnasjson5
 
-// text_ender_test.go — audit P1/P2, pinned at the code the shared fixture
-// cannot pin.
+// text_ender_test.go — audit P1/P2, pinned in this port's own suite as well
+// as in the shared fixture.
 //
 // A quote used to end a Go text run and did not end a TypeScript one, so
 // `{a:b"c}` was unterminated_string here and unexpected there. tabnas
@@ -11,15 +11,16 @@ package tabnasjson5
 // the repair landed and the rows went red; the inputs now live in
 // test/spec/strings.tsv so every suite keeps executing them.
 //
-// They are there as a bare ERROR, because that fixture is shared and must
-// hold against the engine this module DECLARES as well as the sibling
-// checkouts CI links — and parser#128 is not yet in a parser release. This
-// file is where the code itself is pinned. It reads the linked engine and
-// says which one it saw, rather than asserting a repair the pinned release
-// does not have.
+// They are there with their code, `unexpected`. While parser#128 was in no
+// parser release they were a bare ERROR, and this file read the engine and
+// said which one it saw, because the engine this module declared still had
+// the defect. go.mod now requires a parser release with the repair, and the
+// module resolves that release and no other, so `unexpected` is asserted
+// outright here too.
 //
-// ts/test/text-ender.test.ts is the twin. It asserts `unexpected`
-// unconditionally, and can: the TypeScript port never had this defect.
+// ts/test/text-ender.test.ts and rs/tests/text_ender_test.rs are the twins.
+// They assert `unexpected` unconditionally as well: neither of those ports
+// ever had this defect.
 
 import (
 	"strings"
@@ -32,12 +33,12 @@ var textEnderInputs = []string{`{a:b"c}`, `{a:1"}`, `a"b`}
 
 // TestQuoteDoesNotEndATextRun pins the code all three inputs produce.
 //
-// Both possible answers are named. `unexpected` is the repair: the quote is
-// an ordinary character in a text run, the run is not a string, and the
-// parse fails on the token it really is. `unterminated_string` is the
-// pre-repair engine treating the quote as an ender and then looking for a
-// closing quote that is not there. Anything else, or the three inputs
-// disagreeing with each other, is a regression this pin exists to catch.
+// `unexpected` is the repair: the quote is an ordinary character in a text
+// run, the run is not a string, and the parse fails on the token it really
+// is. `unterminated_string` would be the pre-repair engine treating the
+// quote as an ender and then looking for a closing quote that is not
+// there. Anything but `unexpected`, or the three inputs disagreeing with
+// each other, is a regression this pin exists to catch.
 func TestQuoteDoesNotEndATextRun(t *testing.T) {
 	const (
 		repaired = "unexpected"
@@ -61,12 +62,11 @@ func TestQuoteDoesNotEndATextRun(t *testing.T) {
 
 	switch code {
 	case repaired:
-		t.Logf("linked engine has parser#128: a quote does not end a text run")
+		// The repair holds: a quote does not end a text run.
 	case before:
-		t.Logf("linked engine predates parser#128: a quote still ends a text "+
-			"run, so this port reports %s where TypeScript reports %s. CI links "+
-			"the sibling checkouts and sees the repair; this is what go.mod's "+
-			"parser release still does.", before, repaired)
+		t.Errorf("the three P1/P2 inputs all report %s where TypeScript and "+
+			"Rust report %s: a quote ends a Go text run again, the defect "+
+			"parser#128 removed", before, repaired)
 	default:
 		t.Errorf("the three P1/P2 inputs all report %q, which is neither the "+
 			"repaired %q nor the pre-repair %q", code, repaired, before)
@@ -74,8 +74,8 @@ func TestQuoteDoesNotEndATextRun(t *testing.T) {
 }
 
 // errorCode parses src and returns the error's code. A parse that SUCCEEDS
-// is a failure whichever engine is linked: every one of these inputs is
-// invalid JSON5 under both readings of the quote.
+// is a failure: every one of these inputs is invalid JSON5 under both
+// readings of the quote.
 func errorCode(t *testing.T, src string) string {
 	t.Helper()
 

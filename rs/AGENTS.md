@@ -23,13 +23,11 @@ and this file only covers what is specific to this crate.
 | `tests/common/mod.rs` | shared helpers: spec dir, the hand-written value conversion, the `opts` reader, the register outcome |
 | `README.md` | the crate front page, prose-gated; its `rust` fences are doctests of this crate (see below) |
 
-Crate `tabnas-json5`, library `tabnas_json5`. The engine (`tabnas`), the
-base grammar (`tabnas-jsonic`, which takes `tabnas-json` by path in
-turn) and the fixture runner (`tabnas-support`, dev only) are **path
-dependencies on sibling checkouts** (`../../parser/rs`,
-`../../jsonic/rs`, `../../json/rs`, `../../support/rs`). All of them
-are on crates.io, but the committed manifest names them by path alone,
-so there is no registry version to fall back on.
+Crate `tabnas-json5`, library `tabnas_json5`. The engine (`tabnas`, the
+crates.io package `tabnas-parser`), the base grammar (`tabnas-jsonic`,
+which takes `tabnas-json` in turn) and the fixture runner
+(`tabnas-support`, dev only) come from **crates.io**, at the versions
+`Cargo.lock` records: no checkout beside this repository is read.
 
 ```bash
 cargo build --all-targets
@@ -39,8 +37,8 @@ cargo fmt
 ```
 
 `make test-rs` from the repository root is the fast loop; `ci/rust/run.sh`
-is the full gate and adds `fmt --check`, the lockfile check and the MSRV
-pin. Use `CARGO_BUILD_JOBS=2` on a shared box.
+is the full gate and adds `fmt --check`, `--locked` on every command and
+the MSRV pin. Use `CARGO_BUILD_JOBS=2` on a shared box.
 
 ## The grammar is the embedded jsonic TEXT, parsed at install
 

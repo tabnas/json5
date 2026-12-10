@@ -55,12 +55,12 @@ input	ts	go	rust	why
 # ALL NINE INPUTS ARE STILL EXECUTED, in spec/strings.tsv. A retired row
 # whose input survives only in a comment enforces nothing: if a port started
 # accepting an invalid escape again, or a quote ended a text run again — or
-# both ports regressed together — nothing here would notice. The six P3
-# rows carry their exact codes. The three P1/P2 rows carry a bare ERROR,
-# because that fixture must hold against the parser release go.mod DECLARES
-# as well as the sibling checkouts CI links, and parser#128 is Go-only and
-# unreleased; their code is pinned instead in go/text_ender_test.go and
-# ts/test/text-ender.test.ts.
+# both ports regressed together — nothing here would notice. All nine rows
+# carry their exact codes. The three P1/P2 rows carried a bare ERROR while
+# parser#128 was in no parser release, since the engine go.mod declared
+# still had the defect; go.mod now requires a release with the repair.
+# Each port also pins their code in its own suite: go/text_ender_test.go,
+# rs/tests/text_ender_test.rs and ts/test/text-ender.test.ts.
 # --- Astral column: RECORDED and PERMANENT, not a defect -----------------
 # TypeScript counts UTF-16 code units, so an astral character advances the
 # column by two; Go counts runes and reports one less, and so does Rust,
